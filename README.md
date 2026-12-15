@@ -153,7 +153,19 @@ over the internet.
 
 <!-- coderabbit-ai-generated-section:v1:6357c4f72a013059555eeb626c2abb406d38c6326eadd030926facf95349115c -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:55ed76e153919993b4f48b8ddfc45deb9f47e73668d47b081b277774455278a6 -->
+
+## Default ISO for homebrew
+
+Long-press a disc image in the game library and choose **Set as Default ISO**. Dolphin inserts it when starting a homebrew DOL or ELF, or a WAD. To remove it, long-press the same disc and choose **Clear Default ISO**. The choice also clears if you delete that disc from the library.
+
+For homebrew NetPlay, each player must configure the same default disc image locally. The NetPlay game check does not verify this disc.
+
 ## Riivolution patches on iPad and iPhone
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 1. In Files, open **On My iPad/iPhone → GCWii → Load → Riivolution**. Copy the mod’s `riivolution` folder and its companion files there. Keep their layout as it would be on an SD card: the XML goes in `Riivolution/riivolution`, and folders referenced by absolute SD paths sit alongside `riivolution`.
 2. Long-press the original disc in the GCWii library and choose **Riivolution…**. Pick the patch XML, choose your options, and tap **Save Preset**. Each preset uses one XML and appears as a separate game in the library. Keep the original disc and mod files in place.

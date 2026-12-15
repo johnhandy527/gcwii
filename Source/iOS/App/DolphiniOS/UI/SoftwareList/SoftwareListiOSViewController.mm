@@ -277,6 +277,13 @@ typedef NS_ENUM(NSInteger, DOLSoftwareListDocumentPickerType) {
 
     const auto& game = *gameFileWrapper.gameFile;
     if (DiscIO::IsDisc(game.GetPlatform()) && game.GetBlobType() != DiscIO::BlobType::MOD_DESCRIPTOR) {
+      const bool isDefault = Config::GetBase(Config::MAIN_DEFAULT_ISO) == game.GetFilePath();
+      NSString* defaultTitle = isDefault ? @"Clear Default ISO" : DOLCoreLocalizedString(@"Set as Default ISO");
+      [actions addObject:[UIAction actionWithTitle:defaultTitle image:[UIImage systemImageNamed:isDefault ? @"star.slash" : @"star"]
+          identifier:nil handler:^(UIAction*) {
+        Config::SetBase(Config::MAIN_DEFAULT_ISO, isDefault ? std::string{} : gameFileWrapper.gameFile->GetFilePath());
+        Config::Save();
+      }]];
       [actions addObject:[UIAction actionWithTitle:@"Riivolution…" image:[UIImage systemImageNamed:@"slider.horizontal.3"]
           identifier:nil handler:^(UIAction*) {
         __weak SoftwareListiOSViewController* weakSelf = self;
@@ -294,6 +301,10 @@ typedef NS_ENUM(NSInteger, DOLSoftwareListDocumentPickerType) {
       
       [confirmAlert addAction:[UIAlertAction actionWithTitle:DOLCoreLocalizedString(@"Yes") style:UIAlertActionStyleDestructive handler:^(UIAlertAction*) {
         if (File::Delete(gameFileWrapper.gameFile->GetFilePath())) {
+          if (Config::GetBase(Config::MAIN_DEFAULT_ISO) == gameFileWrapper.gameFile->GetFilePath()) {
+            Config::SetBase(Config::MAIN_DEFAULT_ISO, std::string{});
+            Config::Save();
+          }
           [self reloadGameFiles];
         }
       }]];
