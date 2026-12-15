@@ -3,7 +3,7 @@ name: Build unsigned iOS IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'coderabbit/build-gcwii-ios-ipa/eb7be1a6']
   pull_request:
     branches: [main]
 
