@@ -16,7 +16,11 @@
 
 #include "Core/Core.h"
 #include "Core/PowerPC/CPUCoreBase.h"
+#ifdef USE_ICUBE_INTERPRETER
+#include "Core/PowerPC/ICubeCachedInterpreter/CachedInterpreter.h"
+#else
 #include "Core/PowerPC/CachedInterpreter/CachedInterpreter.h"
+#endif
 #include "Core/PowerPC/JitCommon/JitBase.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PPCSymbolDB.h"

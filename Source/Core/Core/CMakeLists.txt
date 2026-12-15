@@ -487,13 +487,6 @@ add_library(core
   PatchEngine.h
   PowerPC/BreakPoints.cpp
   PowerPC/BreakPoints.h
-  PowerPC/CachedInterpreter/CachedInterpreter_Disassembler.cpp
-  PowerPC/CachedInterpreter/CachedInterpreter.cpp
-  PowerPC/CachedInterpreter/CachedInterpreter.h
-  PowerPC/CachedInterpreter/CachedInterpreterBlockCache.cpp
-  PowerPC/CachedInterpreter/CachedInterpreterBlockCache.h
-  PowerPC/CachedInterpreter/CachedInterpreterEmitter.cpp
-  PowerPC/CachedInterpreter/CachedInterpreterEmitter.h
   PowerPC/ConditionRegister.cpp
   PowerPC/ConditionRegister.h
   PowerPC/Expression.cpp
@@ -562,6 +555,35 @@ add_library(core
   WiiUtils.cpp
   WiiUtils.h
 )
+
+# iOS ships iCube's Cached Interpreter. Desktop builds keep the Dolphin implementation
+# by default; the opt-in is also used to exercise the iCube core on a Linux test host.
+option(ENABLE_ICUBE_INTERPRETER "Use the iCube Cached Interpreter" ${IOS})
+set(CACHED_INTERPRETER_DIR PowerPC/CachedInterpreter)
+if(ENABLE_ICUBE_INTERPRETER)
+  if(NOT _ARCH_64 OR NOT CMAKE_CXX_COMPILER_ID MATCHES "^(AppleClang|Clang|GNU)$")
+    message(FATAL_ERROR "The iCube Cached Interpreter requires a 64-bit GCC or Clang target")
+  endif()
+  set(CACHED_INTERPRETER_DIR PowerPC/ICubeCachedInterpreter)
+  set_property(SOURCE PowerPC/JitInterface.cpp APPEND PROPERTY
+               COMPILE_DEFINITIONS USE_ICUBE_INTERPRETER=1)
+endif()
+target_sources(core PRIVATE
+  ${CACHED_INTERPRETER_DIR}/CachedInterpreter.cpp
+  ${CACHED_INTERPRETER_DIR}/CachedInterpreter.h
+  ${CACHED_INTERPRETER_DIR}/CachedInterpreterBlockCache.cpp
+  ${CACHED_INTERPRETER_DIR}/CachedInterpreterBlockCache.h
+  ${CACHED_INTERPRETER_DIR}/CachedInterpreterEmitter.cpp
+  ${CACHED_INTERPRETER_DIR}/CachedInterpreterEmitter.h
+  ${CACHED_INTERPRETER_DIR}/CachedInterpreter_Disassembler.cpp
+)
+# Tape records use the least significant bit of the callback address as a chaining tag.
+if(ENABLE_ICUBE_INTERPRETER AND _M_X86_64)
+  set_property(SOURCE
+    ${CACHED_INTERPRETER_DIR}/CachedInterpreter.cpp
+    ${CACHED_INTERPRETER_DIR}/CachedInterpreterEmitter.cpp
+    APPEND PROPERTY COMPILE_OPTIONS -falign-functions=16)
+endif()
 
 if(_M_X86_64)
   target_sources(core PRIVATE

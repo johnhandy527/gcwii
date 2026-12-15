@@ -50,13 +50,17 @@ across platforms.
 
 ## Requirements
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e96148b8fe0cdcdde7a614e9750fa089402e58a66a7f8d7fb295cf4bc1f8e11c -->
+
 **iOS device**
 
 - A 64-bit iPhone or iPad running **iOS 14.0 or later**.
-- **JIT is effectively mandatory.** Without JIT (Just-In-Time recompilation), the PowerPC core falls
-  back to the interpreter: performance collapses far below 60 FPS, frame pacing becomes uneven, and
-  Netplay sessions **desync within seconds** because the two peers no longer advance in lockstep.
-  Enable JIT with one of these:
+- On iOS, GCWii's **Cached Interpreter** option runs the iCube port without JIT. Select it in
+  **Settings → Config → Advanced → CPU Engine**, or choose **Use No JIT Mode** at the JIT prompt.
+  Performance depends on the game and device. JIT is still recommended for Netplay, especially if
+  the iOS device cannot keep up with the game at full speed. Enable JIT with one of these:
   - **[Jitterbug](https://github.com/osy/Jitterbug)** — pairs with a companion app to grant JIT.
   - **[SideStore](https://sidestore.io/)** (or AltStore with a JIT enabler) — sideloads the app and
     can re-enable JIT on launch.
@@ -64,6 +68,10 @@ across platforms.
     enabler such as StikDebug) running so the app can map executable memory.
 - A stable Wi-Fi connection. Wired/Ethernet is strongly recommended on the PC side; mobile data is
   not usable for Netplay.
+
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **PC (for cross-platform Netplay)**
 
@@ -161,8 +169,24 @@ xcodebuild archive \
   `Source/iOS/App/Project/Config/BundleIdentifier.xcconfig`; set `DOL_PBID_BASE_IDENTIFIER` for your
   own signing identity).
 - App icon source artwork: [`app-icons/`](app-icons).
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:74ef36af98818d64f71ad5481dec443a6737f3e3ae8c54d138428ea55a9679b8 -->
+
 - The core is compiled as `libdolphin.dylib` and embedded in the app bundle; JIT entitlements are
   required for the recompiler cores.
+
+### iCube interpreter source
+
+The iOS build uses the [iCube Cached Interpreter](https://github.com/Provenance-Emu/iCube/tree/3994b798d8915af5e11c57d62fa8ba3851cef894/Source/Core/Core/PowerPC/CachedInterpreter)
+under GPL-2.0-or-later. It uses GCWii's existing Netplay protocol for desktop Dolphin 2609.
+Desktop builds use Dolphin's original cached interpreter by default. To compile the iCube port
+on a 64-bit GCC or Clang test host, set `-DENABLE_ICUBE_INTERPRETER=ON` when configuring CMake.
+The PowerPC test `CachedInterpreter.ExecutesIntegerMemoryAndBranchInstructions` exercises
+the enabled interpreter with a synthetic program.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## License
 
