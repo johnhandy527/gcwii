@@ -177,6 +177,7 @@
 		B9DC5FB62884A563004BD94A /* GraphicsBoolCell.mm in Sources */ = {isa = PBXBuildFile; fileRef = B9DC5FB52884A563004BD94A /* GraphicsBoolCell.mm */; };
 		B9DC5FB92884CB7C004BD94A /* GraphicsChoiceCell.mm in Sources */ = {isa = PBXBuildFile; fileRef = B9DC5FB82884CB7C004BD94A /* GraphicsChoiceCell.mm */; };
 		B9EC1A43295FFFD30013EBE4 /* SoftwareListiOSViewController.mm in Sources */ = {isa = PBXBuildFile; fileRef = B9EC1A42295FFFD30013EBE4 /* SoftwareListiOSViewController.mm */; };
+		D01A00000000000000000011 /* RiivolutionViewController.mm in Sources */ = {isa = PBXBuildFile; fileRef = D01A00000000000000000013 /* RiivolutionViewController.mm */; };
 		D01A00000000000000000001 /* NetPlayViewController.mm in Sources */ = {isa = PBXBuildFile; fileRef = D01A00000000000000000003 /* NetPlayViewController.mm */; };
 		B9EC28382D21D429000FAE09 /* ControllersTouchscreenViewController.mm in Sources */ = {isa = PBXBuildFile; fileRef = B9EC28372D21D429000FAE09 /* ControllersTouchscreenViewController.mm */; };
 		B9EC283A2D21DA56000FAE09 /* TCWiiTouchIRMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9EC28392D21DA56000FAE09 /* TCWiiTouchIRMode.swift */; };
@@ -549,6 +550,8 @@
 		B9DC5FB82884CB7C004BD94A /* GraphicsChoiceCell.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = GraphicsChoiceCell.mm; sourceTree = "<group>"; };
 		B9EC1A41295FFFD30013EBE4 /* SoftwareListiOSViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SoftwareListiOSViewController.h; sourceTree = "<group>"; };
 		B9EC1A42295FFFD30013EBE4 /* SoftwareListiOSViewController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = SoftwareListiOSViewController.mm; sourceTree = "<group>"; };
+		D01A00000000000000000012 /* RiivolutionViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RiivolutionViewController.h; sourceTree = "<group>"; };
+		D01A00000000000000000013 /* RiivolutionViewController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RiivolutionViewController.mm; sourceTree = "<group>"; };
 		D01A00000000000000000002 /* NetPlayViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Common/UI/SoftwareList/NetPlayViewController.h; sourceTree = SOURCE_ROOT; };
 		D01A00000000000000000003 /* NetPlayViewController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Common/UI/SoftwareList/NetPlayViewController.mm; sourceTree = SOURCE_ROOT; };
 		B9EC28362D21D429000FAE09 /* ControllersTouchscreenViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ControllersTouchscreenViewController.h; sourceTree = "<group>"; };
@@ -730,6 +733,8 @@
 				B99137B72882A58000588446 /* SoftwareList.storyboard */,
 				B9EC1A41295FFFD30013EBE4 /* SoftwareListiOSViewController.h */,
 				B9EC1A42295FFFD30013EBE4 /* SoftwareListiOSViewController.mm */,
+				D01A00000000000000000012 /* RiivolutionViewController.h */,
+				D01A00000000000000000013 /* RiivolutionViewController.mm */,
 				D01A00000000000000000002 /* NetPlayViewController.h */,
 				D01A00000000000000000003 /* NetPlayViewController.mm */,
 			);
@@ -2126,6 +2131,7 @@
 				B9D9388C283DD86100B290FC /* EmulationBootParameter.mm in Sources */,
 				B9809C5C2A48149B00877579 /* SoftwarePropertiesViewController.mm in Sources */,
 				B9EC1A43295FFFD30013EBE4 /* SoftwareListiOSViewController.mm in Sources */,
+				D01A00000000000000000011 /* RiivolutionViewController.mm in Sources */,
 				D01A00000000000000000001 /* NetPlayViewController.mm in Sources */,
 				B904AD1228886B0D008B6BE9 /* MappingRootExtensionCell.m in Sources */,
 				B99137982881D68600588446 /* CpuEngineViewController.mm in Sources */,

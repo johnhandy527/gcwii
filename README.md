@@ -149,7 +149,19 @@ over the internet.
 - **Anything else:** copy `events.log` out of **Files → On My iPhone → gcwii** right after the problem
   happens (it is truncated on every launch) and attach it to an issue.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6357c4f72a013059555eeb626c2abb406d38c6326eadd030926facf95349115c -->
+
+## Riivolution patches on iPad and iPhone
+
+1. In Files, open **On My iPad/iPhone → GCWii → Load → Riivolution**. Copy the mod’s `riivolution` folder and its companion files there. Keep their layout as it would be on an SD card: the XML goes in `Riivolution/riivolution`, and folders referenced by absolute SD paths sit alongside `riivolution`.
+2. Long-press the original disc in the GCWii library and choose **Riivolution…**. Pick the patch XML, choose your options, and tap **Save Preset**. Each preset uses one XML and appears as a separate game in the library. Keep the original disc and mod files in place.
+3. To play locally, tap the preset. For desktop NetPlay, have the Dolphin 2609 player use **Start with Riivolution Patches → Save Preset** with the same disc image, XML, and options. The host selects the saved preset as the NetPlay game. Each player needs a local copy of the same patch files; NetPlay does not transfer or compare those files.
+
 ## Building from source
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 gcwii is built exactly like upstream DolphiniOS: Xcode for the app, CMake for the Dolphin core. The
 [build workflow](.github/workflows/build.yml) contains the full, reproducible recipe used for the

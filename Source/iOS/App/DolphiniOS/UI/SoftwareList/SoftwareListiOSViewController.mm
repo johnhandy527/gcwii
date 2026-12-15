@@ -22,6 +22,7 @@
 #import "GameFilePtrWrapper.h"
 #import "ImportFileManager.h"
 #import "LocalizationUtil.h"
+#import "RiivolutionViewController.h"
 
 typedef NS_ENUM(NSInteger, DOLSoftwareListDocumentPickerType) {
   DOLSoftwareListDocumentPickerTypeImportSoftware,
@@ -273,6 +274,18 @@ typedef NS_ENUM(NSInteger, DOLSoftwareListDocumentPickerType) {
       
       [self performSegueWithIdentifier:@"properties" sender:nil];
     }]];
+
+    const auto& game = *gameFileWrapper.gameFile;
+    if (DiscIO::IsDisc(game.GetPlatform()) && game.GetBlobType() != DiscIO::BlobType::MOD_DESCRIPTOR) {
+      [actions addObject:[UIAction actionWithTitle:@"Riivolution…" image:[UIImage systemImageNamed:@"slider.horizontal.3"]
+          identifier:nil handler:^(UIAction*) {
+        __weak SoftwareListiOSViewController* weakSelf = self;
+        RiivolutionViewController* controller = [[RiivolutionViewController alloc]
+            initWithGame:gameFileWrapper onSave:^{ [weakSelf reloadGameFiles]; }];
+        UINavigationController* navigation = [[UINavigationController alloc] initWithRootViewController:controller];
+        [self presentViewController:navigation animated:true completion:nil];
+      }]];
+    }
     
     UIAction* deleteAction = [UIAction actionWithTitle:DOLCoreLocalizedString(@"Delete") image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(UIAction*) {
       UIAlertController* confirmAlert = [UIAlertController alertControllerWithTitle:DOLCoreLocalizedString(@"Confirm") message:DOLCoreLocalizedString(@"Are you sure you want to delete this file?") preferredStyle:UIAlertControllerStyleAlert];
