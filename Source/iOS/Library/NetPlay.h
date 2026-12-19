@@ -102,6 +102,9 @@ __attribute__((visibility("default"))) bool DOLNetPlayBrowse(
 // Estimates round-trip time using an ENet transport handshake; -1 means unavailable.
 // Only public IPv4 addresses are accepted. This does not join the NetPlay session.
 __attribute__((visibility("default"))) int DOLNetPlayProbePing(const char* address, uint16_t port);
+// Uses a separate traversal connection; returns -1 if a room cannot be reached.
+__attribute__((visibility("default"))) int DOLNetPlayProbeTraversal(
+    const char* code, const char* server, uint16_t server_port, uint16_t server_port_alt);
 __attribute__((visibility("default"))) bool DOLNetPlayDecryptSessionId(
     const char* server_id, const char* password, char* output, size_t output_size);
 __attribute__((visibility("default"))) bool DOLNetPlayRetryTraversal(void* session);

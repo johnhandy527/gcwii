@@ -2,6 +2,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <memory>
 #include <thread>
 
@@ -11,6 +12,8 @@
 #include "../../iOS/Library/NetPlay.h"
 #include "../../iOS/Library/NetPlayPing.h"
 #include "../../iOS/Library/NetPlayPingQuality.h"
+#include "Common/TraversalClient.h"
+#include "Common/TraversalProto.h"
 
 TEST(NetPlayPing, SignalBars)
 {
@@ -33,6 +36,8 @@ TEST(NetPlayPing, RejectsNonPublicAndInvalidAddresses)
   }
   EXPECT_EQ(DOLNetPlayProbePing(nullptr, 2626), -1);
   EXPECT_EQ(DOLNetPlayProbePing("8.8.8.8", 0), -1);
+  EXPECT_EQ(DOLNetPlayProbeTraversal(nullptr, "127.0.0.1", 6262, 0), -1);
+  EXPECT_EQ(DOLNetPlayProbeTraversal("TOO-LONG-CODE", "127.0.0.1", 6262, 0), -1);
   ENetAddress public_address{};
   ASSERT_EQ(enet_address_set_host_ip(&public_address, "8.8.8.8"), 0);
   EXPECT_TRUE(NetPlayPing::IsPublicIPv4(public_address.host));
@@ -96,4 +101,102 @@ TEST(NetPlayPing, TransportHandshakeAndTimeout)
 
   // The socket remains bound but no server is servicing it.
   EXPECT_EQ(NetPlayPing::Measure(target, 100), -1);
+}
+
+TEST(NetPlayPing, TraversalHandshakeIsIsolatedAndBounded)
+{
+  ASSERT_EQ(enet_initialize(), 0);
+  ENetAddress listen{ENET_HOST_ANY, 0};
+  std::unique_ptr<ENetHost, decltype(&enet_host_destroy)> room(
+      enet_host_create(&listen, 8, 2, 0, 0), enet_host_destroy);
+  ASSERT_NE(room, nullptr);
+  ENetAddress room_address{};
+  ASSERT_EQ(enet_socket_get_address(room->socket, &room_address), 0);
+  ASSERT_EQ(enet_address_set_host_ip(&room_address, "127.0.0.1"), 0);
+  ASSERT_NE(room_address.port, 0);
+
+  const ENetSocket socket = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
+  ASSERT_NE(socket, ENET_SOCKET_NULL);
+  ENetAddress local{};
+  ASSERT_EQ(enet_address_set_host_ip(&local, "127.0.0.1"), 0);
+  ASSERT_EQ(enet_socket_bind(socket, &local), 0);
+  ASSERT_EQ(enet_socket_get_address(socket, &local), 0);
+  ASSERT_EQ(enet_socket_set_option(socket, ENET_SOCKOPT_NONBLOCK, 1), 0);
+  ASSERT_FALSE(Common::g_TraversalClient);
+  ASSERT_TRUE(Common::EnsureTraversalClient("127.0.0.1", local.port, 0, 0));
+  Common::TraversalClient* original_global = Common::g_TraversalClient.get();
+
+  std::atomic<bool> stop{false};
+  std::atomic<int> app_packets{0};
+  std::thread server([&] {
+    while (!stop)
+    {
+      Common::TraversalPacket packet{};
+      ENetAddress from{};
+      ENetBuffer buffer{&packet, sizeof(packet)};
+      const int received = enet_socket_receive(socket, &from, &buffer, 1);
+      if (received == static_cast<int>(sizeof(packet)) &&
+          packet.type != Common::TraversalPacketType::Ack)
+      {
+        Common::TraversalPacket response{};
+        response.type = Common::TraversalPacketType::Ack;
+        response.requestId = packet.requestId;
+        response.ack.ok = 1;
+        ENetBuffer out{&response, sizeof(response)};
+        enet_socket_send(socket, &from, &out, 1);
+        if (packet.type == Common::TraversalPacketType::HelloFromClient)
+        {
+          response = {};
+          response.type = Common::TraversalPacketType::HelloFromServer;
+          response.requestId = 42;
+          response.helloFromServer.ok = 1;
+          std::memcpy(response.helloFromServer.yourHostId.data(), "LOCAL001", 8);
+          enet_socket_send(socket, &from, &out, 1);
+        }
+        if (packet.type == Common::TraversalPacketType::ConnectPlease)
+        {
+          response = {};
+          response.type = Common::TraversalPacketType::ConnectReady;
+          response.requestId = 43;
+          response.connectReady.requestId = packet.requestId;
+          response.connectReady.address.address[0] = room_address.host;
+          response.connectReady.address.port = htons(room_address.port);
+          enet_socket_send(socket, &from, &out, 1);
+        }
+      }
+      ENetEvent event{};
+      while (enet_host_service(room.get(), &event, 0) > 0)
+      {
+        if (event.type == ENET_EVENT_TYPE_RECEIVE)
+        {
+          ++app_packets;
+          enet_packet_destroy(event.packet);
+        }
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  });
+
+  std::array<int, 4> pings{};
+  std::array<std::thread, 4> clients;
+  for (size_t i = 0; i < clients.size(); ++i)
+    clients[i] = std::thread([&, i] {
+      pings[i] = NetPlayPing::MeasureTraversal("ROOM0001", "127.0.0.1", local.port, 0, 1500, true);
+    });
+  for (auto& client : clients)
+    client.join();
+  const int refused_private =
+      NetPlayPing::MeasureTraversal("ROOM0001", "127.0.0.1", local.port, 0, 1500, false);
+  EXPECT_NE(original_global, nullptr);
+  EXPECT_EQ(Common::g_TraversalClient.get(), original_global);
+  Common::ReleaseTraversalClient();
+  stop = true;
+  server.join();
+  // The traversal socket remains bound but no server is servicing it.
+  EXPECT_EQ(NetPlayPing::MeasureTraversal("ROOM0001", "127.0.0.1", local.port, 0, 100, true), -1);
+  enet_socket_destroy(socket);
+  for (const int ping : pings)
+    EXPECT_GT(ping, 0);
+  EXPECT_EQ(refused_private, -1);
+  EXPECT_EQ(app_packets.load(), 0);
 }

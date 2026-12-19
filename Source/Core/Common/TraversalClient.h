@@ -63,6 +63,9 @@ public:
   void Update();
   void HandleResends();
 
+  // For a caller servicing its own ENet host. Does not use the global client.
+  bool HandleIncomingPacket(ENetHost* host, ENetEvent* event);
+
   TraversalClientClient* m_Client = nullptr;
 
 private:

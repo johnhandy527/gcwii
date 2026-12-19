@@ -6,11 +6,77 @@
 #include <chrono>
 #include <memory>
 #include <mutex>
+#include <string>
 
+#include "Common/TraversalClient.h"
 #include "Core/NetPlayProto.h"
 
 namespace NetPlayPing
 {
+namespace
+{
+bool InitializeENet()
+{
+  static std::once_flag initialized;
+  static int initialization_result = -1;
+  std::call_once(initialized, [] { initialization_result = enet_initialize(); });
+  return initialization_result == 0;
+}
+
+thread_local Common::TraversalClient* s_probe_client = nullptr;
+
+int ENET_CALLBACK InterceptProbe(ENetHost* host, ENetEvent* event)
+{
+  return s_probe_client && s_probe_client->HandleIncomingPacket(host, event) ? 1 : 0;
+}
+
+class TraversalProbe final : public Common::TraversalClientClient
+{
+public:
+  TraversalProbe(ENetHost* host, const std::string& code, bool allow_private)
+      : m_host(host), m_code(code), m_allow_private(allow_private)
+  {
+  }
+
+  void SetClient(Common::TraversalClient* client) { m_client = client; }
+  void OnTraversalStateChanged() override
+  {
+    if (m_client->HasFailed())
+      m_finished = true;
+    else if (m_client->IsConnected() && !m_requested)
+    {
+      m_requested = true;
+      m_client->ConnectToClient(m_code);
+    }
+  }
+  void OnConnectReady(ENetAddress address) override
+  {
+    if (!address.port || (!m_allow_private && !IsPublicIPv4(address.host)))
+    {
+      m_finished = true;
+      return;
+    }
+    m_started = std::chrono::steady_clock::now();
+    m_peer = enet_host_connect(m_host, &address, NetPlay::CHANNEL_COUNT, 0);
+    if (!m_peer)
+      m_finished = true;
+  }
+  void OnConnectFailed(Common::TraversalConnectFailedReason) override { m_finished = true; }
+  void OnTtlDetermined(u8) override {}
+
+  ENetPeer* m_peer = nullptr;
+  std::chrono::steady_clock::time_point m_started{};
+  bool m_finished = false;
+
+private:
+  ENetHost* m_host;
+  std::string m_code;
+  bool m_allow_private;
+  bool m_requested = false;
+  Common::TraversalClient* m_client = nullptr;
+};
+}  // namespace
+
 bool IsPublicIPv4(enet_uint32 address)
 {
   const enet_uint32 ip = ntohl(address);
@@ -25,10 +91,7 @@ bool IsPublicIPv4(enet_uint32 address)
 
 int Measure(const ENetAddress& address, enet_uint32 timeout_ms)
 {
-  static std::once_flag initialized;
-  static int initialization_result = -1;
-  std::call_once(initialized, [] { initialization_result = enet_initialize(); });
-  if (initialization_result != 0 || !address.port)
+  if (!InitializeENet() || !address.port)
     return -1;
 
   using Host = std::unique_ptr<ENetHost, decltype(&enet_host_destroy)>;
@@ -68,6 +131,54 @@ int Measure(const ENetAddress& address, enet_uint32 timeout_ms)
   enet_peer_disconnect_now(peer, 0);
   return result;
 }
+
+int MeasureTraversal(const std::string& code, const std::string& server, enet_uint16 server_port,
+                     enet_uint16 server_port_alt, enet_uint32 timeout_ms, bool allow_private)
+{
+  if (!InitializeENet() || code.empty() || code.size() > Common::NETPLAY_CODE_SIZE ||
+      server.empty() || !server_port || s_probe_client)
+    return -1;
+
+  using Host = std::unique_ptr<ENetHost, decltype(&enet_host_destroy)>;
+  Host host(enet_host_create(nullptr, 1, NetPlay::CHANNEL_COUNT, 0, 0), enet_host_destroy);
+  if (!host)
+    return -1;
+  host->mtu = std::min(host->mtu, NetPlay::MAX_ENET_MTU);
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+  Common::TraversalClient client(host.get(), server, server_port, server_port_alt);
+  s_probe_client = &client;
+  host->intercept = InterceptProbe;
+  TraversalProbe callback(host.get(), code, allow_private);
+  callback.SetClient(&client);
+  client.m_Client = &callback;
+  callback.OnTraversalStateChanged();
+
+  int result = -1;
+  while (!callback.m_finished && std::chrono::steady_clock::now() < deadline)
+  {
+    client.HandleResends();
+    ENetEvent event{};
+    const int serviced = enet_host_service(host.get(), &event, 20);
+    if (serviced < 0)
+      break;
+    if (serviced > 0 && event.type == ENET_EVENT_TYPE_CONNECT && event.peer == callback.m_peer)
+    {
+      const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now() - callback.m_started).count();
+      result = static_cast<int>(std::max<int64_t>(1, elapsed));
+      break;
+    }
+    if (serviced > 0 && event.type == ENET_EVENT_TYPE_RECEIVE)
+      enet_packet_destroy(event.packet);
+    if (serviced > 0 && event.type == ENET_EVENT_TYPE_DISCONNECT)
+      break;
+  }
+  if (callback.m_peer)
+    enet_peer_disconnect_now(callback.m_peer, 0);
+  client.m_Client = nullptr;
+  s_probe_client = nullptr;
+  return result;
+}
 }  // namespace NetPlayPing
 
 extern "C" __attribute__((visibility("default"))) int DOLNetPlayProbePing(const char* address,
@@ -79,4 +190,12 @@ extern "C" __attribute__((visibility("default"))) int DOLNetPlayProbePing(const 
     return -1;
   target.port = port;
   return NetPlayPing::Measure(target, 2000);
+}
+
+extern "C" __attribute__((visibility("default"))) int DOLNetPlayProbeTraversal(
+    const char* code, const char* server, uint16_t server_port, uint16_t server_port_alt)
+{
+  if (!code || !server)
+    return -1;
+  return NetPlayPing::MeasureTraversal(code, server, server_port, server_port_alt, 6000, false);
 }

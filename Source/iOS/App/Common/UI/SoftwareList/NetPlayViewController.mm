@@ -143,7 +143,8 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
 
 @interface NetPlaySessionsViewController ()
 - (instancetype)initWithSessions:(const std::vector<ListedSession>&)sessions
-                        onSelect:(void (^)(NSUInteger))onSelect;
+                        onSelect:(void (^)(NSUInteger, NSString* _Nullable))onSelect;
+- (void)probeProtectedRoom:(NSUInteger)index password:(NSString*)password;
 @end
 
 @implementation NetPlaySessionsViewController {
@@ -151,13 +152,14 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   // -3 is not yet scheduled; -2 is waiting; -1 is unavailable; positive is milliseconds.
   std::vector<int> _pings;
   NSOperationQueue* _probeQueue;
-  void (^_onSelect)(NSUInteger);
+  void (^_onSelect)(NSUInteger, NSString* _Nullable);
   NSUInteger _pendingProbeCount;
   BOOL _visible;
+  BOOL _protectedProbePending;
 }
 
 - (instancetype)initWithSessions:(const std::vector<ListedSession>&)sessions
-                        onSelect:(void (^)(NSUInteger))onSelect
+                        onSelect:(void (^)(NSUInteger, NSString* _Nullable))onSelect
 {
   if (self = [super initWithStyle:UITableViewStylePlain])
   {
@@ -177,7 +179,7 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   self.tableView.rowHeight = UITableViewAutomaticDimension;
   self.tableView.estimatedRowHeight = 84;
   UILabel* explanation = [[UILabel alloc] init];
-  explanation.text = @"Ping is an estimate for unlocked direct rooms. Traversal and protected rooms do not provide ping before joining.";
+  explanation.text = @"Ping is an estimate. Tap a protected room and enter its password to measure ping before joining.";
   explanation.numberOfLines = 0;
   explanation.textColor = UIColor.secondaryLabelColor;
   explanation.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
@@ -190,8 +192,9 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   for (size_t i = 0; i < _sessions.size(); ++i)
   {
     const auto& session = _sessions[i];
-    if (session.method == "direct" && !session.has_password && session.port >= 1 &&
-        session.port <= 65535)
+    if (!session.has_password &&
+        (session.method == "traversal" ||
+         (session.method == "direct" && session.port >= 1 && session.port <= 65535)))
       _pings[i] = -3;
   }
 }
@@ -204,10 +207,16 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   _pings[index] = -2;
   ++_pendingProbeCount;
   const std::string address = _sessions[index].server_id;
+  const bool traversal = _sessions[index].method == "traversal";
   const uint16_t port = static_cast<uint16_t>(_sessions[index].port);
+  const std::string traversalServer = Config::Get(Config::NETPLAY_TRAVERSAL_SERVER);
+  const u16 traversalPort = Config::Get(Config::NETPLAY_TRAVERSAL_PORT);
+  const u16 traversalPortAlt = Config::Get(Config::NETPLAY_TRAVERSAL_PORT_ALT);
   __weak NetPlaySessionsViewController* weakSelf = self;
   [_probeQueue addOperationWithBlock:^{
-    const int ping = DOLNetPlayProbePing(address.c_str(), port);
+    const int ping = traversal ? DOLNetPlayProbeTraversal(address.c_str(), traversalServer.c_str(),
+                                                           traversalPort, traversalPortAlt) :
+                                 DOLNetPlayProbePing(address.c_str(), port);
     dispatch_async(dispatch_get_main_queue(), ^{
       NetPlaySessionsViewController* strongSelf = weakSelf;
       if (!strongSelf)
@@ -339,7 +348,82 @@ forRowAtIndexPath:(NSIndexPath*)indexPath
 - (void)tableView:(UITableView*)tableView didSelectRowAtIndexPath:(NSIndexPath*)indexPath
 {
   const NSUInteger index = static_cast<NSUInteger>(indexPath.row);
-  [self dismissViewControllerAnimated:YES completion:^{ self->_onSelect(index); }];
+  [tableView deselectRowAtIndexPath:indexPath animated:YES];
+  if (_protectedProbePending)
+    return;
+  if (!_sessions[index].has_password)
+  {
+    [self dismissViewControllerAnimated:YES completion:^{ self->_onSelect(index, nil); }];
+    return;
+  }
+
+  UIAlertController* prompt = [UIAlertController alertControllerWithTitle:@"Session Password"
+      message:@"Enter the password to check the room’s ping." preferredStyle:UIAlertControllerStyleAlert];
+  [prompt addTextFieldWithConfigurationHandler:^(UITextField* field) { field.secureTextEntry = YES; }];
+  [prompt addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+  __weak UIAlertController* weakPrompt = prompt;
+  [prompt addAction:[UIAlertAction actionWithTitle:@"Check Ping" style:UIAlertActionStyleDefault
+      handler:^(UIAlertAction*) {
+        [self probeProtectedRoom:index password:weakPrompt.textFields.firstObject.text ?: @""];
+      }]];
+  [self presentViewController:prompt animated:YES completion:nil];
+}
+
+- (void)probeProtectedRoom:(NSUInteger)index password:(NSString*)password
+{
+  if (index >= _sessions.size() || _protectedProbePending)
+    return;
+  char decoded[256] = {};
+  if (!DOLNetPlayDecryptSessionId(_sessions[index].server_id.c_str(),
+                                  FoundationToCppString(password).c_str(), decoded, sizeof(decoded)))
+  {
+    UIAlertController* error = [UIAlertController alertControllerWithTitle:@"Incorrect Password"
+        message:@"Check the room password and try again." preferredStyle:UIAlertControllerStyleAlert];
+    [error addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:error animated:YES completion:nil];
+    return;
+  }
+  _protectedProbePending = YES;
+  _pings[index] = -2;
+  [self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:index inSection:0]]
+                       withRowAnimation:UITableViewRowAnimationNone];
+  const std::string address(decoded);
+  const bool traversal = _sessions[index].method == "traversal";
+  const bool direct = _sessions[index].method == "direct";
+  const int rawPort = _sessions[index].port;
+  const std::string traversalServer = Config::Get(Config::NETPLAY_TRAVERSAL_SERVER);
+  const u16 traversalPort = Config::Get(Config::NETPLAY_TRAVERSAL_PORT);
+  const u16 traversalPortAlt = Config::Get(Config::NETPLAY_TRAVERSAL_PORT_ALT);
+  __weak NetPlaySessionsViewController* weakSelf = self;
+  NSBlockOperation* operation = [NSBlockOperation blockOperationWithBlock:^{
+    const int ping = traversal ? DOLNetPlayProbeTraversal(address.c_str(), traversalServer.c_str(),
+                                                           traversalPort, traversalPortAlt) :
+                     direct && rawPort > 0 && rawPort <= 65535 ?
+                         DOLNetPlayProbePing(address.c_str(), static_cast<uint16_t>(rawPort)) : -1;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      NetPlaySessionsViewController* strongSelf = weakSelf;
+      if (!strongSelf)
+        return;
+      strongSelf->_protectedProbePending = NO;
+      strongSelf->_pings[index] = ping;
+      if (!strongSelf->_visible)
+        return;
+      [strongSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:index inSection:0]]
+                                 withRowAnimation:UITableViewRowAnimationNone];
+      NSString* result = ping > 0 ? [NSString stringWithFormat:@"Ping estimate: %d ms", ping] :
+                                    @"Ping is unavailable. You can still try joining.";
+      UIAlertController* confirm = [UIAlertController alertControllerWithTitle:@"Join Room?"
+          message:result preferredStyle:UIAlertControllerStyleAlert];
+      [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+      [confirm addAction:[UIAlertAction actionWithTitle:@"Join" style:UIAlertActionStyleDefault
+          handler:^(UIAlertAction*) {
+            [strongSelf dismissViewControllerAnimated:YES completion:^{ strongSelf->_onSelect(index, password); }];
+          }]];
+      [strongSelf presentViewController:confirm animated:YES completion:nil];
+    });
+  }];
+  operation.queuePriority = NSOperationQueuePriorityVeryHigh;
+  [_probeQueue addOperation:operation];
 }
 
 @end
@@ -1272,8 +1356,8 @@ static UIViewController* DOLTopViewController(void)
       self->_statusLabel.text = @"Select a public session.";
       __weak NetPlayViewController* weakSelf = self;
       NetPlaySessionsViewController* browser = [[NetPlaySessionsViewController alloc]
-          initWithSessions:self->_listedSessions onSelect:^(NSUInteger index) {
-            [weakSelf joinListedSessionAtIndex:index password:nil];
+          initWithSessions:self->_listedSessions onSelect:^(NSUInteger index, NSString* password) {
+            [weakSelf joinListedSessionAtIndex:index password:password];
           }];
       UINavigationController* navigation = [[UINavigationController alloc] initWithRootViewController:browser];
       navigation.modalPresentationStyle = UIModalPresentationFormSheet;

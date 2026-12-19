@@ -25,7 +25,11 @@ TraversalClient::TraversalClient(ENetHost* netHost, const std::string& server, c
   ReconnectToServer();
 }
 
-TraversalClient::~TraversalClient() = default;
+TraversalClient::~TraversalClient()
+{
+  if (m_TestSocket != ENET_SOCKET_NULL)
+    enet_socket_destroy(m_TestSocket);
+}
 
 TraversalHostId TraversalClient::GetHostID() const
 {
@@ -416,17 +420,23 @@ void TraversalClient::Reset()
   m_Client = nullptr;
 }
 
-int ENET_CALLBACK TraversalClient::InterceptCallback(ENetHost* host, ENetEvent* event)
+bool TraversalClient::HandleIncomingPacket(ENetHost* host, ENetEvent* event)
 {
-  auto traversalClient = g_TraversalClient.get();
-  if (traversalClient->TestPacket(host->receivedData, host->receivedDataLength,
-                                  &host->receivedAddress) ||
+  if (host != m_NetHost)
+    return false;
+  if (TestPacket(host->receivedData, host->receivedDataLength, &host->receivedAddress) ||
       (host->receivedDataLength == 1 && host->receivedData[0] == 0))
   {
     event->type = static_cast<ENetEventType>(Common::ENet::SKIPPABLE_EVENT);
-    return 1;
+    return true;
   }
-  return 0;
+  return false;
+}
+
+int ENET_CALLBACK TraversalClient::InterceptCallback(ENetHost* host, ENetEvent* event)
+{
+  auto* client = g_TraversalClient.get();
+  return client && client->HandleIncomingPacket(host, event) ? 1 : 0;
 }
 
 std::unique_ptr<TraversalClient> g_TraversalClient;
