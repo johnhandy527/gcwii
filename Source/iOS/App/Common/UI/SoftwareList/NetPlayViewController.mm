@@ -460,14 +460,16 @@ static UIViewController* DOLTopViewController(void)
   [_setupStack addArrangedSubview:_setupGameButton];
 
   _connectionControl = [[UISegmentedControl alloc] initWithItems:@[@"Direct", @"Traversal"]];
-  _connectionControl.selectedSegmentIndex =
-      Config::Get(Config::NETPLAY_TRAVERSAL_CHOICE) == "traversal" ? 1 : 0;
+  const std::string connection_choice =
+      Config::GetAsString(Config::NETPLAY_TRAVERSAL_CHOICE.GetLocation()).value_or("traversal");
+  _connectionControl.selectedSegmentIndex = connection_choice == "traversal" ? 1 : 0;
   [_connectionControl addTarget:self action:@selector(updatePlaceholders)
                forControlEvents:UIControlEventValueChanged];
   [_setupStack addArrangedSubview:_connectionControl];
 
   _nicknameField = [self textFieldWithPlaceholder:@"Nickname"];
-  _nicknameField.text = ToNSString(Config::Get(Config::NETPLAY_NICKNAME));
+  _nicknameField.text = ToNSString(
+      Config::GetAsString(Config::NETPLAY_NICKNAME.GetLocation()).value_or("johnhandy527"));
   [_setupStack addArrangedSubview:_nicknameField];
   _addressField = [self textFieldWithPlaceholder:@"IP address or room code"];
   [_setupStack addArrangedSubview:_addressField];
