@@ -4,6 +4,9 @@ add_library(dolphin SHARED
   Host.mm
   NetPlay.h
   NetPlay.mm
+  NetPlayPing.h
+  NetPlayPing.cpp
+  NetPlayPingQuality.h
   HostQueue.h
   HostQueue.mm
 )

@@ -23,6 +23,7 @@
 #import "GameFilePtrWrapper.h"
 #import "HostNotifications.h"
 #import "NetPlay.h"
+#import "NetPlayPingQuality.h"
 #import "LocalizationUtil.h"
 #import "UICommon/GameFile.h"
 
@@ -46,6 +47,9 @@
 - (instancetype)initWithGames:(NSArray<GameFilePtrWrapper*>*)games
                  selectedGame:(nullable GameFilePtrWrapper*)selectedGame;
 
+@end
+
+@interface NetPlaySessionsViewController : UITableViewController
 @end
 
 @interface NetPlayViewController () <NetPlayGamePickerViewControllerDelegate>
@@ -136,6 +140,178 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   });
 }
 }  // namespace
+
+@interface NetPlaySessionsViewController ()
+- (instancetype)initWithSessions:(const std::vector<ListedSession>&)sessions
+                        onSelect:(void (^)(NSUInteger))onSelect;
+@end
+
+@implementation NetPlaySessionsViewController {
+  std::vector<ListedSession> _sessions;
+  // -2 is waiting; -1 is unavailable; positive values are milliseconds.
+  std::vector<int> _pings;
+  NSOperationQueue* _probeQueue;
+  void (^_onSelect)(NSUInteger);
+  BOOL _visible;
+}
+
+- (instancetype)initWithSessions:(const std::vector<ListedSession>&)sessions
+                        onSelect:(void (^)(NSUInteger))onSelect
+{
+  if (self = [super initWithStyle:UITableViewStylePlain])
+  {
+    _sessions = sessions;
+    _pings.assign(sessions.size(), -1);
+    _onSelect = [onSelect copy];
+    _probeQueue = [[NSOperationQueue alloc] init];
+    _probeQueue.maxConcurrentOperationCount = 4;
+    self.title = @"Public NetPlay Sessions";
+  }
+  return self;
+}
+
+- (void)viewDidLoad
+{
+  [super viewDidLoad];
+  self.tableView.rowHeight = UITableViewAutomaticDimension;
+  self.tableView.estimatedRowHeight = 84;
+  UILabel* explanation = [[UILabel alloc] init];
+  explanation.text = @"Ping is an estimate for unlocked direct rooms. Traversal and protected rooms do not provide ping before joining.";
+  explanation.numberOfLines = 0;
+  explanation.textColor = UIColor.secondaryLabelColor;
+  explanation.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+  explanation.adjustsFontForContentSizeCategory = YES;
+  explanation.textAlignment = NSTextAlignmentCenter;
+  explanation.frame = CGRectMake(0, 0, self.view.bounds.size.width, 1);
+  self.tableView.tableFooterView = explanation;
+  self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+      initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
+  // Bound the number of outgoing probes from untrusted public room listings.
+  size_t scheduled = 0;
+  for (size_t i = 0; i < _sessions.size() && scheduled < 64; ++i)
+  {
+    const auto& session = _sessions[i];
+    if (session.method != "direct" || session.has_password || session.port < 1 ||
+        session.port > 65535)
+      continue;
+    ++scheduled;
+    _pings[i] = -2;
+    const std::string address = session.server_id;
+    const uint16_t port = static_cast<uint16_t>(session.port);
+    __weak NetPlaySessionsViewController* weakSelf = self;
+    [_probeQueue addOperationWithBlock:^{
+      const int ping = DOLNetPlayProbePing(address.c_str(), port);
+      dispatch_async(dispatch_get_main_queue(), ^{
+        NetPlaySessionsViewController* strongSelf = weakSelf;
+        if (!strongSelf)
+          return;
+        strongSelf->_pings[i] = ping;
+        if (strongSelf->_visible)
+          [strongSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]]
+                                      withRowAnimation:UITableViewRowAnimationNone];
+      });
+    }];
+  }
+}
+
+- (void)viewDidLayoutSubviews
+{
+  [super viewDidLayoutSubviews];
+  UIView* footer = self.tableView.tableFooterView;
+  const CGFloat width = self.tableView.bounds.size.width;
+  if (!footer || width <= 0)
+    return;
+  const CGFloat height = [footer sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height + 24;
+  if (footer.frame.size.width != width || footer.frame.size.height != height)
+  {
+    footer.frame = CGRectMake(0, 0, width, height);
+    self.tableView.tableFooterView = footer;
+  }
+}
+
+- (void)viewWillAppear:(BOOL)animated
+{
+  [super viewWillAppear:animated];
+  _visible = YES;
+  [self.tableView reloadData];
+}
+
+- (void)viewWillDisappear:(BOOL)animated
+{
+  [super viewWillDisappear:animated];
+  _visible = NO;
+  [_probeQueue cancelAllOperations];
+}
+
+- (void)close
+{
+  [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (NSInteger)tableView:(UITableView*)tableView numberOfRowsInSection:(NSInteger)section
+{
+  return static_cast<NSInteger>(_sessions.size());
+}
+
+- (UITableViewCell*)tableView:(UITableView*)tableView cellForRowAtIndexPath:(NSIndexPath*)indexPath
+{
+  static NSString* const identifier = @"NetPlaySession";
+  UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:identifier];
+  if (!cell)
+    cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:identifier];
+
+  const auto& session = _sessions[indexPath.row];
+  const int ping = _pings[indexPath.row];
+  NSString* name = ToNSString(session.name);
+  NSString* game = ToNSString(session.game);
+  NSString* region = ToNSString(session.region);
+  if (game.length == 0 || [game caseInsensitiveCompare:@"UNKNOWN"] == NSOrderedSame)
+    game = @"Not specified";
+  if (region.length == 0)
+    region = @"Unknown region";
+  NSString* players = session.player_count < 0 ? @"Players: —" :
+      [NSString stringWithFormat:@"%d player%@", session.player_count,
+                                 session.player_count == 1 ? @"" : @"s"];
+  NSString* pingText = ping > 0 ? [NSString stringWithFormat:@"Ping estimate: %d ms", ping] :
+                       ping == -2 ? @"Ping: measuring…" : @"Ping: unavailable";
+  cell.textLabel.text = name.length ? name : @"Unnamed room";
+  cell.textLabel.numberOfLines = 0;
+  cell.detailTextLabel.numberOfLines = 0;
+  cell.detailTextLabel.text = [NSString stringWithFormat:@"Game: %@\n%@ · %@%@\n%@",
+      game, players, region, session.in_game ? @" · In game" : @"", pingText];
+
+  UILabel* bars = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 54, 30)];
+  bars.textAlignment = NSTextAlignmentRight;
+  if (ping > 0)
+  {
+    const NSUInteger count = NetPlayConnectionBars(ping);
+    NSMutableAttributedString* signal = [[NSMutableAttributedString alloc] initWithString:@"▂▄▆█"];
+    [signal addAttribute:NSForegroundColorAttributeName value:UIColor.tertiaryLabelColor
+                  range:NSMakeRange(0, 4)];
+    UIColor* activeColor = count == 1 ? UIColor.systemRedColor :
+                           count == 2 ? UIColor.systemOrangeColor : UIColor.systemGreenColor;
+    [signal addAttribute:NSForegroundColorAttributeName value:activeColor
+                  range:NSMakeRange(0, count)];
+    bars.attributedText = signal;
+    bars.accessibilityLabel = [NSString stringWithFormat:@"%lu of 4 connection bars", (unsigned long)count];
+  }
+  else
+  {
+    bars.text = @"—";
+    bars.textColor = UIColor.secondaryLabelColor;
+    bars.accessibilityLabel = @"Connection quality unavailable";
+  }
+  cell.accessoryView = bars;
+  return cell;
+}
+
+- (void)tableView:(UITableView*)tableView didSelectRowAtIndexPath:(NSIndexPath*)indexPath
+{
+  const NSUInteger index = static_cast<NSUInteger>(indexPath.row);
+  [self dismissViewControllerAnimated:YES completion:^{ self->_onSelect(index); }];
+}
+
+@end
 
 static UIViewController* DOLTopViewController(void)
 {
@@ -308,6 +484,7 @@ static UIViewController* DOLTopViewController(void)
   void* _nativeSession;
   void* _callbackContext;
   bool _connectionInProgress;
+  bool _browserLoading;
   bool _closeRequested;
   bool _connectionLostPending;
   NSString* _pendingTraversalFatalError;
@@ -1038,11 +1215,17 @@ static UIViewController* DOLTopViewController(void)
 
 - (void)browseSessions
 {
+  if (_browserLoading)
+    return;
+  _browserLoading = true;
   _statusLabel.text = @"Loading public sessions…";
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
     std::vector<ListedSession> sessions;
     const bool success = DOLNetPlayBrowse(CollectSession, &sessions);
     dispatch_async(dispatch_get_main_queue(), ^{
+      self->_browserLoading = false;
+      if (!self.view.window)
+        return;
       if (!success)
       {
         self->_statusLabel.text = @"Could not load public sessions.";
@@ -1055,26 +1238,15 @@ static UIViewController* DOLTopViewController(void)
         self->_statusLabel.text = @"No public sessions are listed right now.";
         return;
       }
-      UIAlertController* picker = [UIAlertController alertControllerWithTitle:@"Public NetPlay Sessions"
-                                                                       message:nil
-                                                                preferredStyle:UIAlertControllerStyleActionSheet];
-      for (NSUInteger i = 0; i < self->_listedSessions.size(); ++i)
-      {
-        const ListedSession& session = self->_listedSessions[i];
-        NSString* title = [NSString stringWithFormat:@"%@ · %@ · %d player%@%@",
-                                                     ToNSString(session.name), ToNSString(session.region),
-                                                     session.player_count,
-                                                     session.player_count == 1 ? @"" : @"s",
-                                                     session.in_game ? @" · In game" : @""];
-        [picker addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction*) {
-          [self joinListedSessionAtIndex:i password:nil];
-        }]];
-      }
-      [picker addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-      picker.popoverPresentationController.sourceView = self.view;
-      picker.popoverPresentationController.sourceRect = CGRectMake(self.view.bounds.size.width / 2,
-                                                                     self.view.bounds.size.height / 2, 1, 1);
-      [self presentViewController:picker animated:true completion:nil];
+      self->_statusLabel.text = @"Select a public session.";
+      __weak NetPlayViewController* weakSelf = self;
+      NetPlaySessionsViewController* browser = [[NetPlaySessionsViewController alloc]
+          initWithSessions:self->_listedSessions onSelect:^(NSUInteger index) {
+            [weakSelf joinListedSessionAtIndex:index password:nil];
+          }];
+      UINavigationController* navigation = [[UINavigationController alloc] initWithRootViewController:browser];
+      navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+      [self presentViewController:navigation animated:true completion:nil];
     });
   });
 }
