@@ -148,10 +148,11 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
 
 @implementation NetPlaySessionsViewController {
   std::vector<ListedSession> _sessions;
-  // -2 is waiting; -1 is unavailable; positive values are milliseconds.
+  // -3 is not yet scheduled; -2 is waiting; -1 is unavailable; positive is milliseconds.
   std::vector<int> _pings;
   NSOperationQueue* _probeQueue;
   void (^_onSelect)(NSUInteger);
+  NSUInteger _pendingProbeCount;
   BOOL _visible;
 }
 
@@ -186,32 +187,50 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   self.tableView.tableFooterView = explanation;
   self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
       initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
-  // Bound the number of outgoing probes from untrusted public room listings.
-  size_t scheduled = 0;
-  for (size_t i = 0; i < _sessions.size() && scheduled < 64; ++i)
+  for (size_t i = 0; i < _sessions.size(); ++i)
   {
     const auto& session = _sessions[i];
-    if (session.method != "direct" || session.has_password || session.port < 1 ||
-        session.port > 65535)
-      continue;
-    ++scheduled;
-    _pings[i] = -2;
-    const std::string address = session.server_id;
-    const uint16_t port = static_cast<uint16_t>(session.port);
-    __weak NetPlaySessionsViewController* weakSelf = self;
-    [_probeQueue addOperationWithBlock:^{
-      const int ping = DOLNetPlayProbePing(address.c_str(), port);
-      dispatch_async(dispatch_get_main_queue(), ^{
-        NetPlaySessionsViewController* strongSelf = weakSelf;
-        if (!strongSelf)
-          return;
-        strongSelf->_pings[i] = ping;
-        if (strongSelf->_visible)
-          [strongSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]]
-                                      withRowAnimation:UITableViewRowAnimationNone];
-      });
-    }];
+    if (session.method == "direct" && !session.has_password && session.port >= 1 &&
+        session.port <= 65535)
+      _pings[i] = -3;
   }
+}
+
+- (void)scheduleProbeAtIndex:(NSUInteger)index
+{
+  // Probe visible rooms only, with at most four active and sixteen queued or active.
+  if (!_visible || index >= _sessions.size() || _pings[index] != -3 || _pendingProbeCount >= 16)
+    return;
+  _pings[index] = -2;
+  ++_pendingProbeCount;
+  const std::string address = _sessions[index].server_id;
+  const uint16_t port = static_cast<uint16_t>(_sessions[index].port);
+  __weak NetPlaySessionsViewController* weakSelf = self;
+  [_probeQueue addOperationWithBlock:^{
+    const int ping = DOLNetPlayProbePing(address.c_str(), port);
+    dispatch_async(dispatch_get_main_queue(), ^{
+      NetPlaySessionsViewController* strongSelf = weakSelf;
+      if (!strongSelf)
+        return;
+      strongSelf->_pings[index] = ping;
+      --strongSelf->_pendingProbeCount;
+      if (strongSelf->_visible)
+      {
+        NSIndexPath* path = [NSIndexPath indexPathForRow:index inSection:0];
+        if ([strongSelf.tableView.indexPathsForVisibleRows containsObject:path])
+          [strongSelf.tableView reloadRowsAtIndexPaths:@[path]
+                                      withRowAnimation:UITableViewRowAnimationNone];
+        for (NSIndexPath* visiblePath in strongSelf.tableView.indexPathsForVisibleRows)
+          [strongSelf scheduleProbeAtIndex:static_cast<NSUInteger>(visiblePath.row)];
+      }
+    });
+  }];
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayCell:(UITableViewCell*)cell
+forRowAtIndexPath:(NSIndexPath*)indexPath
+{
+  [self scheduleProbeAtIndex:static_cast<NSUInteger>(indexPath.row)];
 }
 
 - (void)viewDidLayoutSubviews
@@ -234,6 +253,13 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   [super viewWillAppear:animated];
   _visible = YES;
   [self.tableView reloadData];
+}
+
+- (void)viewDidAppear:(BOOL)animated
+{
+  [super viewDidAppear:animated];
+  for (NSIndexPath* path in self.tableView.indexPathsForVisibleRows)
+    [self scheduleProbeAtIndex:static_cast<NSUInteger>(path.row)];
 }
 
 - (void)viewWillDisappear:(BOOL)animated
@@ -278,7 +304,7 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
       [NSString stringWithFormat:@"%d player%@", session.player_count,
                                  session.player_count == 1 ? @"" : @"s"];
   NSString* pingText = ping > 0 ? [NSString stringWithFormat:@"Ping estimate: %d ms", ping] :
-                       ping == -2 ? @"Ping: measuring…" : @"Ping: unavailable";
+                       ping == -2 || ping == -3 ? @"Ping: measuring…" : @"Ping: unavailable";
   cell.textLabel.text = name.length ? name : @"Unnamed room";
   cell.textLabel.numberOfLines = 0;
   cell.detailTextLabel.numberOfLines = 0;
