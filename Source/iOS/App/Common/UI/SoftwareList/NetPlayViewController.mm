@@ -240,6 +240,11 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
 {
   [super viewWillDisappear:animated];
   _visible = NO;
+}
+
+- (void)viewDidDisappear:(BOOL)animated
+{
+  [super viewDidDisappear:animated];
   [_probeQueue cancelAllOperations];
 }
 
