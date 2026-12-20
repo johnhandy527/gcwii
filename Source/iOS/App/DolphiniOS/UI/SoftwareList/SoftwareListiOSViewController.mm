@@ -245,8 +245,9 @@ typedef NS_ENUM(NSInteger, DOLSoftwareListDocumentPickerType) {
     
     [self presentViewController:waitAlert animated:true completion:^{
       dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        DiscIO::NANDImporter().ImportNANDBin(FoundationToCppString([url path]), [] {
-          // Called to update the GUI. We don't need to do this.
+        DiscIO::NANDImporter().ImportNANDBin(FoundationToCppString([url path]), [](DiscIO::NANDImporter::Step, int, int) {
+          // No progress UI is needed; continue the import.
+          return false;
         }, [] {
           // Called if we need to find NAND keys. Android doesn't implement this, so let's not do it either.
           PanicAlertFmtT("The decryption keys need to be appended to the NAND backup file.");
