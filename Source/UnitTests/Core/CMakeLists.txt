@@ -3,6 +3,7 @@ add_dolphin_test(NetPlayConfigLoaderTest NetPlayConfigLoaderTest.cpp)
 add_dolphin_test(NetPlayHandshakeTest NetPlayHandshakeTest.cpp)
 add_dolphin_test(PageFaultTest PageFaultTest.cpp)
 add_dolphin_test(CoreTimingTest CoreTimingTest.cpp)
+add_dolphin_test(HostThreadTest HostThreadTest.cpp)
 add_dolphin_test(CachedInterpreterTest PowerPC/CachedInterpreterTest.cpp)
 add_dolphin_test(PatchAllowlistTest PatchAllowlistTest.cpp)
 
