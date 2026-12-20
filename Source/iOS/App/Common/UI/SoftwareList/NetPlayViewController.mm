@@ -179,7 +179,7 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   self.tableView.rowHeight = UITableViewAutomaticDimension;
   self.tableView.estimatedRowHeight = 84;
   UILabel* explanation = [[UILabel alloc] init];
-  explanation.text = @"Ping is an estimate. Tap a protected room and enter its password to measure ping before joining.";
+  explanation.text = @"This build uses Dolphin 2609 NetPlay. The host must use the same revision. Ping is an estimate; enter a protected room’s password to check its ping.";
   explanation.numberOfLines = 0;
   explanation.textColor = UIColor.secondaryLabelColor;
   explanation.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
@@ -305,10 +305,13 @@ forRowAtIndexPath:(NSIndexPath*)indexPath
   NSString* name = ToNSString(session.name);
   NSString* game = ToNSString(session.game);
   NSString* region = ToNSString(session.region);
+  NSString* version = ToNSString(session.version);
   if (game.length == 0 || [game caseInsensitiveCompare:@"UNKNOWN"] == NSOrderedSame)
     game = @"Not specified";
   if (region.length == 0)
     region = @"Unknown region";
+  if (version.length == 0)
+    version = @"Unknown";
   NSString* players = session.player_count < 0 ? @"Players: —" :
       [NSString stringWithFormat:@"%d player%@", session.player_count,
                                  session.player_count == 1 ? @"" : @"s"];
@@ -317,8 +320,8 @@ forRowAtIndexPath:(NSIndexPath*)indexPath
   cell.textLabel.text = name.length ? name : @"Unnamed room";
   cell.textLabel.numberOfLines = 0;
   cell.detailTextLabel.numberOfLines = 0;
-  cell.detailTextLabel.text = [NSString stringWithFormat:@"Game: %@\n%@ · %@%@%@\n%@",
-      game, players, region, session.in_game ? @" · In game" : @"",
+  cell.detailTextLabel.text = [NSString stringWithFormat:@"Game: %@\nDolphin: %@\n%@ · %@%@%@\n%@",
+      game, version, players, region, session.in_game ? @" · In game" : @"",
       session.has_password ? @" · Password required" : @"", pingText];
 
   UILabel* bars = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 54, 30)];
@@ -1134,7 +1137,7 @@ static UIViewController* DOLTopViewController(void)
       self->_connectButton.enabled = true;
       if (!connected)
       {
-        [self netPlayError:hosting ? @"Could not start or connect to the local NetPlay host. Check the selected port and try again." : @"Could not connect. Check the address, port, room code, and Dolphin version."];
+        [self netPlayError:hosting ? @"Could not start or connect to the local NetPlay host. Check the selected port and try again." : @"Could not connect. Check the address, port, room code, and host's Dolphin revision. This build uses Dolphin 2609 NetPlay."];
         [self closeNativeSession];
         return;
       }
