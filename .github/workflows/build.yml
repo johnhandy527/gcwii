@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-ipa:
-    runs-on: ${{ github.ref_name == 'coderabbit/build-gcwii-ios-ipa/eb7be1a6' && 'macos-15-intel' || 'macos-15' }}
+    runs-on: macos-26
     timeout-minutes: 90
 
     steps:
