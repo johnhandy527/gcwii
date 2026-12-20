@@ -328,8 +328,8 @@ void DOLLogEnableCoreLogging(void)
     manager->SetEnable(type, true);
   }
 
-  if (manager->GetLogLevel() < Common::Log::LogLevel::LINFO)
-    manager->SetLogLevel(Common::Log::LogLevel::LINFO);
+  if (manager->GetEffectiveLogLevel() < Common::Log::LogLevel::LINFO)
+    manager->SetConfigLogLevel(Common::Log::LogLevel::LINFO);
 
   AppendLine("LOG", "Dolphin core logging mirrored into events.log");
 }
