@@ -3,7 +3,7 @@
 
 #import "AnisotropicFilteringViewController.h"
 
-#import "Common/EnumUtils.h"
+#include <utility>
 
 #import "Core/Config/GraphicsSettings.h"
 
@@ -27,12 +27,12 @@
     if (anisotropicMode == AnisotropicFilteringMode::Default) {
       _lastSelected = 0;
     } else {
-      _lastSelected = 1 + Common::ToUnderlying(anisotropicMode);
+      _lastSelected = 1 + std::to_underlying(anisotropicMode);
     }
   } else if (filteringMode == TextureFilteringMode::Nearest) {
     _lastSelected = 6;
   } else if (filteringMode == TextureFilteringMode::Linear) {
-    _lastSelected = 7 + Common::ToUnderlying(anisotropicMode);
+    _lastSelected = 7 + std::to_underlying(anisotropicMode);
   }
   
   UITableViewCell* cell = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:_lastSelected inSection:0]];
