@@ -55,7 +55,8 @@ enum
   DOLNetPlayEventConnectionLost = 8,
   DOLNetPlayEventTraversalRetryableError = 9,
   DOLNetPlayEventTraversalFatalError = 10,
-  DOLNetPlayEventTraversalConnected = 11
+  DOLNetPlayEventTraversalConnected = 11,
+  DOLNetPlayEventControllerMapping = 12
 };
 
 typedef const void* DOLGameFileHandle;
@@ -91,6 +92,8 @@ __attribute__((visibility("default"))) size_t DOLNetPlayGetPlayers(
 __attribute__((visibility("default"))) bool DOLNetPlayGetControllerMappings(
     void* session, uint8_t* gamecube_ports, size_t gamecube_count, uint8_t* wii_remotes,
     size_t wiimote_count);
+// Returns -1 when disconnected, otherwise 1 if this player has a controller, or 0 if not.
+__attribute__((visibility("default"))) int DOLNetPlayLocalControllerStatus(void* session);
 __attribute__((visibility("default"))) bool DOLNetPlaySetControllerMapping(
     void* session, bool wiimote, int port, uint8_t player_id);
 __attribute__((visibility("default"))) void DOLNetPlaySetHostInputAuthority(void* session,

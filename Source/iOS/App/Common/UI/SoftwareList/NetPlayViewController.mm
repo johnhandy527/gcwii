@@ -317,8 +317,9 @@ forRowAtIndexPath:(NSIndexPath*)indexPath
   cell.textLabel.text = name.length ? name : @"Unnamed room";
   cell.textLabel.numberOfLines = 0;
   cell.detailTextLabel.numberOfLines = 0;
-  cell.detailTextLabel.text = [NSString stringWithFormat:@"Game: %@\n%@ · %@%@\n%@",
-      game, players, region, session.in_game ? @" · In game" : @"", pingText];
+  cell.detailTextLabel.text = [NSString stringWithFormat:@"Game: %@\n%@ · %@%@%@\n%@",
+      game, players, region, session.in_game ? @" · In game" : @"",
+      session.has_password ? @" · Password required" : @"", pingText];
 
   UILabel* bars = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 54, 30)];
   bars.textAlignment = NSTextAlignmentRight;
@@ -358,7 +359,8 @@ forRowAtIndexPath:(NSIndexPath*)indexPath
   }
 
   UIAlertController* prompt = [UIAlertController alertControllerWithTitle:@"Session Password"
-      message:@"Enter the password to check the room’s ping." preferredStyle:UIAlertControllerStyleAlert];
+      message:@"Ask the host for the password, then enter it to check the room’s ping."
+      preferredStyle:UIAlertControllerStyleAlert];
   [prompt addTextFieldWithConfigurationHandler:^(UITextField* field) { field.secureTextEntry = YES; }];
   [prompt addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
   __weak UIAlertController* weakPrompt = prompt;
@@ -583,6 +585,11 @@ static UIViewController* DOLTopViewController(void)
   UIButton* _startButton;
   UISwitch* _upnpSwitch;
   UISwitch* _publicRoomSwitch;
+  UISwitch* _spectatorSwitch;
+  UIStackView* _spectatorRow;
+  UILabel* _spectatorStatusLabel;
+  UIButton* _spectatorRequestButton;
+  bool _spectatorActive;
   UISegmentedControl* _regionControl;
   NSMutableArray<UIButton*>* _mappingButtons;
   UISegmentedControl* _networkModeControl;
@@ -743,6 +750,17 @@ static UIViewController* DOLTopViewController(void)
          forControlEvents:UIControlEventValueChanged];
   [_setupStack addArrangedSubview:_roleControl];
 
+  _spectatorRow = [[UIStackView alloc] init];
+  _spectatorRow.axis = UILayoutConstraintAxisHorizontal;
+  _spectatorRow.spacing = 10;
+  UILabel* spectatorLabel = [[UILabel alloc] init];
+  spectatorLabel.numberOfLines = 0;
+  spectatorLabel.text = @"Join as spectator. Join before the game starts with a matching game; the host must unassign your controllers.";
+  _spectatorSwitch = [[UISwitch alloc] init];
+  [_spectatorRow addArrangedSubview:spectatorLabel];
+  [_spectatorRow addArrangedSubview:_spectatorSwitch];
+  [_setupStack addArrangedSubview:_spectatorRow];
+
   _setupGameButton = [UIButton buttonWithType:UIButtonTypeSystem];
   _setupGameButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
   _setupGameButton.titleLabel.numberOfLines = 2;
@@ -833,6 +851,17 @@ static UIViewController* DOLTopViewController(void)
   _sessionStatusLabel.numberOfLines = 0;
   _sessionStatusLabel.textColor = UIColor.secondaryLabelColor;
   [_sessionStack addArrangedSubview:_sessionStatusLabel];
+
+  _spectatorStatusLabel = [[UILabel alloc] init];
+  _spectatorStatusLabel.numberOfLines = 0;
+  _spectatorStatusLabel.hidden = true;
+  [_sessionStack addArrangedSubview:_spectatorStatusLabel];
+  _spectatorRequestButton = [UIButton buttonWithType:UIButtonTypeSystem];
+  [_spectatorRequestButton setTitle:@"Ask host to unassign my controllers" forState:UIControlStateNormal];
+  [_spectatorRequestButton addTarget:self action:@selector(requestSpectatorAccess)
+                     forControlEvents:UIControlEventTouchUpInside];
+  _spectatorRequestButton.hidden = true;
+  [_sessionStack addArrangedSubview:_spectatorRequestButton];
 
   _retryTraversalButton = [UIButton buttonWithType:UIButtonTypeSystem];
   [_retryTraversalButton setTitle:@"Retry traversal connection" forState:UIControlStateNormal];
@@ -965,6 +994,7 @@ static UIViewController* DOLTopViewController(void)
 {
   const bool traversal = _connectionControl.selectedSegmentIndex == 1;
   const bool hosting = _roleControl.selectedSegmentIndex == 1;
+  _spectatorRow.hidden = hosting;
   _setupGameButton.hidden = !hosting;
   [self updateSetupGameButton];
   _addressField.placeholder = traversal ? @"8-character room code" : @"Host IP address";
@@ -999,6 +1029,7 @@ static UIViewController* DOLTopViewController(void)
   if (_nativeSession)
     return;
   const bool hosting = _roleControl.selectedSegmentIndex == 1;
+  _spectatorActive = !hosting && _spectatorSwitch.on;
   const bool traversal = _connectionControl.selectedSegmentIndex == 1;
   NSString* nickname = _nicknameField.text.length ? _nicknameField.text : @"Player";
   if (hosting && _publicRoomSwitch.on &&
@@ -1109,6 +1140,10 @@ static UIViewController* DOLTopViewController(void)
       }
       self->_setupStack.hidden = true;
       self->_sessionStack.hidden = false;
+      self->_spectatorStatusLabel.hidden = !self->_spectatorActive;
+      self->_spectatorRequestButton.hidden = !self->_spectatorActive;
+      [self->_spectatorRequestButton setTitle:@"Ask host to unassign my controllers"
+                                    forState:UIControlStateNormal];
       self->_startButton.hidden = !hosting;
       self->_shareJoinInfoButton.hidden = !hosting;
       self->_networkModeControl.hidden = !hosting;
@@ -1151,6 +1186,7 @@ static UIViewController* DOLTopViewController(void)
       if (hosting)
         [self updateSessionGameState];
       [self updateControllerMappings];
+      [self updateSpectatorStatus];
     });
   });
 }
@@ -1523,6 +1559,7 @@ static UIViewController* DOLTopViewController(void)
   _callbackContext = nullptr;
   _closeRequested = false;
   _connectionLostPending = false;
+  _spectatorActive = false;
   _pendingTraversalFatalError = nil;
   if (s_active_netplay_controller == self)
     s_active_netplay_controller = nil;
@@ -1559,6 +1596,9 @@ static UIViewController* DOLTopViewController(void)
   case DOLNetPlayEventPlayers:
     _playersLabel.text = message;
     [self updateControllerMappings];
+    break;
+  case DOLNetPlayEventControllerMapping:
+    [self updateSpectatorStatus];
     break;
   case DOLNetPlayEventChat:
     _chatView.text = _chatView.text.length ? [_chatView.text stringByAppendingFormat:@"\n%@", message] : message;
@@ -1730,6 +1770,28 @@ static UIViewController* DOLTopViewController(void)
     _retryTraversalButton.hidden = false;
     _sessionStatusLabel.text = @"Could not retry the traversal connection.";
   }
+}
+
+- (void)requestSpectatorAccess
+{
+  if (!_nativeSession || !_spectatorActive)
+    return;
+  DOLNetPlaySendChat(_nativeSession,
+                     "I'd like to spectate. Please unassign my GameCube controllers and Wii Remotes before starting.");
+  [_spectatorRequestButton setTitle:@"Request queued — tap to resend" forState:UIControlStateNormal];
+}
+
+- (void)updateSpectatorStatus
+{
+  if (!_spectatorActive || !_nativeSession)
+    return;
+  const int status = DOLNetPlayLocalControllerStatus(_nativeSession);
+  if (status < 0)
+    _spectatorStatusLabel.text = @"Spectator: waiting for controller assignments.";
+  else if (status > 0)
+    _spectatorStatusLabel.text = @"Spectator: a controller is assigned to you. Ask the host to unassign all your controllers before starting.";
+  else
+    _spectatorStatusLabel.text = @"Spectator: no controllers currently shown. Confirm with the host before starting.";
 }
 
 - (void)updateControllerMappings

@@ -71,6 +71,8 @@ const char* EventName(int event)
     return "TraversalFatalError";
   case DOLNetPlayEventTraversalConnected:
     return "TraversalConnected";
+  case DOLNetPlayEventControllerMapping:
+    return "ControllerMapping";
   default:
     return "Unknown";
   }
@@ -462,6 +464,8 @@ void IOSNetPlayUI::Update()
 {
   if (!m_client)
     return;
+  // Mapping changes must not be lost to the player-list refresh throttle.
+  Emit(DOLNetPlayEventControllerMapping, "");
   const auto now = std::chrono::steady_clock::now();
   if (m_last_players_update.time_since_epoch().count() != 0 &&
       now - m_last_players_update < std::chrono::milliseconds(250))
@@ -876,6 +880,15 @@ DOLNetPlayGetControllerMappings(void* opaque, uint8_t* gamecube_ports, size_t ga
   std::copy(pads.begin(), pads.end(), gamecube_ports);
   std::copy(wiimotes.begin(), wiimotes.end(), wii_remotes);
   return true;
+}
+
+extern "C" __attribute__((visibility("default"))) int
+DOLNetPlayLocalControllerStatus(void* opaque)
+{
+  auto* session = static_cast<IOSNetPlaySession*>(opaque);
+  if (!session || !session->Client() || !session->Client()->IsConnected())
+    return -1;
+  return session->Client()->LocalPlayerHasControllerMapped() ? 1 : 0;
 }
 
 extern "C" __attribute__((visibility("default"))) bool
