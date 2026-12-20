@@ -3,6 +3,10 @@
 
 #import "GameFileCacheManager.h"
 
+#include <array>
+#include <string>
+#include <string_view>
+
 #import "FoundationStringUtil.h"
 #import "GameFilePtrWrapper.h"
 #import "Swift.h"
@@ -35,7 +39,8 @@
 - (void)updateCacheWithShouldUpdateMetadata:(bool)updateMetadata {
   NSString* softwareFolder = [UserFolderUtil getSoftwareFolder];
   
-  std::vector<std::string> scanPaths{ FoundationToCppString(softwareFolder) };
+  const std::string scanPath = FoundationToCppString(softwareFolder);
+  const std::array<std::string_view, 1> scanPaths{scanPath};
   
   bool cacheUpdated = self->_cache->Update(UICommon::FindAllGamePaths(scanPaths, true));
   

@@ -110,14 +110,14 @@
             });
           };
           
-          bool success;
-          std::vector<Gecko::GeckoCode> downloadedCodes = Gecko::DownloadCodes(self.gametdbId, &success);
+          const auto downloadedCodesResult = Gecko::DownloadCodes(self.gametdbId);
 
-          if (!success) {
+          if (!downloadedCodesResult) {
             showResult(DOLCoreLocalizedString(@"Error"), DOLCoreLocalizedString(@"Failed to download codes."));
             return;
           }
 
+          const auto& downloadedCodes = *downloadedCodesResult;
           if (downloadedCodes.empty()) {
             showResult(DOLCoreLocalizedString(@"Error"), DOLCoreLocalizedString(@"File contained no codes."));
             return;
