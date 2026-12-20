@@ -5037,7 +5037,7 @@ s32 CachedInterpreter::StoreLoopFill(PowerPC::PowerPCState& ppc_state,
 
   // --- Validate twin (MAIN_CIR_STORE_LOOP_FF_VALIDATE): sequence a real per-store reference run against
   // the bulk fill on a snapshot and assert equivalence. Memory can't be written twice, so: snapshot the
-  // range + (rB,CTR); run the authoritative per-store loop (mmu Write_U8, exactly the loop's stores);
+  // range + (rB,CTR); run the authoritative per-store loop (mmu Write<u8>, exactly the loop's stores);
   // capture the reference (range, rB, CTR); restore; run the bulk path; compare. Trap on mismatch.
   if (s_store_loop_ff_validate) [[unlikely]]
   {
@@ -5049,7 +5049,7 @@ s32 CachedInterpreter::StoreLoopFill(PowerPC::PowerPCState& ppc_state,
     for (u32 it = 0; it < bulk_count; ++it)
     {
       for (u32 k = 0; k < stride; ++k)
-        mmu->Write_U8(value, ref_b + k);
+        mmu->Write<u8>(value, ref_b + k);
       ref_b += stride;
     }
     std::vector<u8> ref_range(total);
