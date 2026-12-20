@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "Common/CommonTypes.h"
-#include <rangeset/rangesizeset.h>
+#include "Common/RangeSizeSet.h"
 #include "Core/PowerPC/ICubeCachedInterpreter/CachedInterpreterBlockCache.h"
 #include "Core/PowerPC/ICubeCachedInterpreter/CachedInterpreterEmitter.h"
 #include "Core/PowerPC/Interpreter/Interpreter.h"
@@ -596,7 +596,7 @@ private:
   static s32 CheckIdle(PowerPC::PowerPCState& ppc_state, const CheckIdleOperands& operands);
   static s32 CheckIdle(std::ostream& stream, const CheckIdleOperands& operands);
 
-  HyoutaUtilities::RangeSizeSet<u8*> m_free_ranges;
+  Common::RangeSizeSet<u8*> m_free_ranges;
   CachedInterpreterBlockCache m_block_cache;
 };
 
