@@ -32,7 +32,7 @@
   [self.loadTexturesCell registerSetting:Config::GFX_HIRES_TEXTURES];
   [self.prefetchTexturesCell registerSetting:Config::GFX_CACHE_HIRES_TEXTURES];
   [self.disableEfbVramCell registerSetting:Config::GFX_HACK_DISABLE_COPY_TO_VRAM];
-  [self.cropCell registerSetting:Config::GFX_CROP];
+  [self.cropCell registerSetting:Config::GFX_CROP_TO_ASPECT_RATIO];
   [self.backendMultithreadingCell registerSetting:Config::GFX_BACKEND_MULTITHREADING];
   [self.vsPointLineExpansionCell registerSetting:Config::GFX_PREFER_VS_FOR_LINE_POINT_EXPANSION];
   [self.cpuCullCell registerSetting:Config::GFX_CPU_CULL];
