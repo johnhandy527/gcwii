@@ -75,7 +75,7 @@ TEST(CachedInterpreter, ExecutesIntegerMemoryAndBranchInstructions)
     system.GetMMU().IBATUpdated();
     state.msr.IR = 1;
     state.msr.DR = 1;
-    PowerPC::MSRUpdated(state);
+    power_pc.MSRUpdated();
     state.pc = entry;
     state.npc = entry;
     LR(state) = done;

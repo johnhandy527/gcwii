@@ -74,7 +74,9 @@ TEST(NetPlayHandshake, MatchingClientConnectsAndDifferentRevisionIsRejected)
   Config::SetCurrent(Config::NETPLAY_ENABLE_QOS, false);
 
   if (Common::GetScmDescStr() == "2609a")
+  {
     EXPECT_EQ(Common::GetScmRevGitStr(), "409881c34357d0f105fd473167d15ab0bd9c1628");
+  }
 
   TestNetPlayUI host_ui;
   TestNetPlayUI client_ui;
@@ -101,7 +103,7 @@ TEST(NetPlayHandshake, MatchingClientConnectsAndDifferentRevisionIsRejected)
 
   sf::Packet login;
   login << std::string("unmatched-revision") << std::string("test") << std::string("other");
-  ASSERT_TRUE(Common::ENet::SendPacket(peer, login));
+  ASSERT_TRUE(Common::ENet::SendPacket(peer, login, NetPlay::DEFAULT_CHANNEL));
   enet_host_flush(remote.get());
   ASSERT_GT(enet_host_service(remote.get(), &event, 3000), 0);
   ASSERT_EQ(event.type, ENET_EVENT_TYPE_RECEIVE);
