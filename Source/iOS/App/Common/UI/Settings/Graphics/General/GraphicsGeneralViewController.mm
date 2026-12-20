@@ -34,7 +34,7 @@
   
   NSString* localizableBackend = nil;
   for (auto& backend : VideoBackendBase::GetAvailableBackends()) {
-    if (currentBackend == backend->GetName()) {
+    if (currentBackend == backend->GetConfigName()) {
       localizableBackend = CppToFoundationString(backend->GetDisplayName());
       break;
     }

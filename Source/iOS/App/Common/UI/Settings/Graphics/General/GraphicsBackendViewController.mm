@@ -31,7 +31,7 @@
   for (size_t i = 0; i < backends.size(); i++) {
     const auto& backend = backends[i];
     
-    if (backend->GetName() == currentBackend) {
+    if (backend->GetConfigName() == currentBackend) {
       _lastSelected = i;
     }
     
@@ -87,13 +87,13 @@
       [alert addAction:[UIAlertAction actionWithTitle:DOLCoreLocalizedString(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
       [alert addAction:[UIAlertAction actionWithTitle:DOLCoreLocalizedString(@"OK") style:UIAlertActionStyleDefault handler:^(UIAlertAction*) {
         dispatch_async(dispatch_get_main_queue(), ^{
-          setBackend(backend->GetName());
+          setBackend(backend->GetConfigName());
         });
       }]];
       
       [self presentViewController:alert animated:true completion:nil];
     } else {
-      setBackend(backend->GetName());
+      setBackend(backend->GetConfigName());
     }
   }
   
