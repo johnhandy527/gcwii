@@ -49,3 +49,7 @@ CMakeLists.txt.user
 
 # Local AI agent instructions may contain workstation-specific credentials.
 /AGENTS.md
+# clangd cache for Neovim
+.cache/clangd
+# Ignore CMake user presets
+CMakeUserPresets.json

@@ -34,12 +34,12 @@ string(TIMESTAMP DOLPHIN_WC_BUILD_DATE "%Y-%m-%d" UTC)
 
 # version number
 set(DOLPHIN_VERSION_MAJOR "2609")
-set(DOLPHIN_VERSION_MINOR "0")
+set(DOLPHIN_VERSION_MINOR "1")
 
-# For iOS NetPlay compatibility with upstream Dolphin 2609, pin the revision string
+# For iOS NetPlay compatibility with upstream Dolphin 2609a, pin the revision string
 if(IOS OR NOT DOLPHIN_WC_REVISION)
-  set(DOLPHIN_WC_REVISION "f84df02055ab9610feec48e65648cac5a3c098fa")
-  set(DOLPHIN_WC_DESCRIBE "2609")
+  set(DOLPHIN_WC_REVISION "409881c34357d0f105fd473167d15ab0bd9c1628")
+  set(DOLPHIN_WC_DESCRIBE "2609a")
   set(DOLPHIN_WC_BRANCH "master")
   set(DOLPHIN_WC_COMMITS_AHEAD_MASTER 0)
 endif()

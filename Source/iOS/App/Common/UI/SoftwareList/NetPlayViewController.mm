@@ -179,7 +179,7 @@ void NetPlayBoot(void* context, const char* path, void* boot_session_data)
   self.tableView.rowHeight = UITableViewAutomaticDimension;
   self.tableView.estimatedRowHeight = 84;
   UILabel* explanation = [[UILabel alloc] init];
-  explanation.text = @"This build uses Dolphin 2609 NetPlay. The host must use the same revision. Ping is an estimate; enter a protected room’s password to check its ping.";
+  explanation.text = @"This build uses Dolphin 2609a NetPlay. The host must use the same revision. Ping is an estimate; enter a protected room’s password to check its ping.";
   explanation.numberOfLines = 0;
   explanation.textColor = UIColor.secondaryLabelColor;
   explanation.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
@@ -1137,7 +1137,7 @@ static UIViewController* DOLTopViewController(void)
       self->_connectButton.enabled = true;
       if (!connected)
       {
-        [self netPlayError:hosting ? @"Could not start or connect to the local NetPlay host. Check the selected port and try again." : @"Could not connect. Check the address, port, room code, and host's Dolphin revision. This build uses Dolphin 2609 NetPlay."];
+        [self netPlayError:hosting ? @"Could not start or connect to the local NetPlay host. Check the selected port and try again." : @"Could not connect. Check the address, port, room code, and host's Dolphin revision. This build uses Dolphin 2609a NetPlay."];
         [self closeNativeSession];
         return;
       }

@@ -19,15 +19,20 @@ jobs:
       - name: Checkout iOS build dependencies
         run: |
           git submodule update --init --depth=1 --jobs=4 -- \
+            Externals/bzip2/bzip2 \
+            Externals/cpp-optparse/cpp-optparse \
             Externals/cubeb/cubeb \
             Externals/curl/curl \
             Externals/enet/enet \
             Externals/fmt/fmt \
+            Externals/glslang/glslang \
+            Externals/imgui/imgui \
             Externals/implot/implot \
             Externals/libspng/libspng \
             Externals/lz4/lz4 \
             Externals/miniupnpc/miniupnp \
             Externals/minizip-ng/minizip-ng \
+            Externals/pugixml/pugixml \
             Externals/rcheevos/rcheevos \
             Externals/SFML/SFML \
             Externals/spirv_cross/SPIRV-Cross \

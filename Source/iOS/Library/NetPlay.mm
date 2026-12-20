@@ -17,6 +17,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -159,7 +160,7 @@ public:
   void OnIndexAdded(bool success, std::string error) override;
   void OnIndexRefreshFailed(std::string error) override;
   void ShowChunkedProgressDialog(const std::string& title, u64 data_size,
-                                 const std::vector<int>&) override
+                                 std::span<const int>) override
   {
     m_transfer_data_size.store(data_size);
     Emit(DOLNetPlayEventStatus, "Synchronizing " + title + " (" +
